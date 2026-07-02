@@ -1,11 +1,11 @@
 import express from "express";
-import { SQL, RedisClient } from "bun";
+
+import { mysql, redis } from "./db/client";
 
 const app = express();
 const port = process.env.PORT || 8787;
 
-const mysql = new SQL(process.env.DATABASE_URL);
-const redis = new RedisClient(process.env.REDIS_URL);
+export { mysql, redis };
 
 app.get("/", (req, res) => {
   res.send("Hello webhook");
