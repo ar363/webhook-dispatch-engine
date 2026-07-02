@@ -1,6 +1,7 @@
 import express from "express";
 
 import { mysql, redis } from "./db/client";
+import { startWorker } from "./worker/dispatcher";
 
 const app = express();
 const port = process.env.PORT || 8787;
@@ -28,8 +29,12 @@ async function migrate() {
   }
 }
 
-app.listen(port, async () => {
+async function main() {
   console.log("Running migrations...");
   await migrate();
   console.log(`Listening on port ${port}...`);
-});
+
+  startWorker(Number(process.env.WORKER_CONCURRENCY) || 5);
+}
+
+app.listen(port, main);
