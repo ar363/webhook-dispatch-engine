@@ -11,16 +11,25 @@ app.get("/", (req, res) => {
   res.send("Hello webhook");
 });
 
-app.get("/api/test/mysql", async (req,res) => {
+app.get("/api/test/mysql", async (req, res) => {
   const rows = await mysql`SELECT 'test'`.values();
   res.json({ data: rows });
 });
 
-app.get("/api/test/redis", async (req,res) => {
+app.get("/api/test/redis", async (req, res) => {
   const pingresp = await redis.ping();
   res.json({ data: pingresp });
 });
 
-app.listen(port, () => {
+async function migrate() {
+  const schema = await Bun.file("db/schema.sql").text();
+  for (const statement of schema.split(";").filter(s => s.trim())) {
+    await mysql.unsafe(statement);
+  }
+}
+
+app.listen(port, async () => {
+  console.log("Running migrations...");
+  await migrate();
   console.log(`Listening on port ${port}...`);
 });
