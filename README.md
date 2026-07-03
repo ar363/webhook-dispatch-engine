@@ -50,6 +50,8 @@ docker-compose up
 
 The app runs on `http://localhost:8787`. Tables are created automatically on startup from `db/schema.sql`.
 
+Open `http://localhost:8787` in a browser for a live console — register subscribers, fire events, and watch them move through the queue in real time, including retries and the Dead Letter Queue. The same actions are also available as plain REST calls, shown below.
+
 ## Example usage
 
 Subscribe an endpoint to an event type:
@@ -106,13 +108,43 @@ curl http://localhost:8787/health
 
 ## Demo
 
-End-to-end flow, verified locally against `docker-compose up`:
+Recorded against a real `docker-compose up` stack — no mockups. Each screenshot below is the actual console (`http://localhost:8787`) reacting to real API calls, polling the backend every 1.5s.
 
-1. `POST /subscriptions` registers a subscriber pointing at a fake endpoint.
-2. `POST /events` ingests an event and logs `event.ingested`.
-3. The worker picks up the job within its 1s poll interval and logs `delivery.attempt` / `delivery.success`.
-4. Pointing a subscription at an unreachable endpoint produces `delivery.failure` with an increasing `next_retry_at` (10s → 20s → 40s → 80s → 160s).
-5. After 5 failed attempts the job is moved to `dead_letter_queue` and logged as `delivery.dead`.
-6. `GET /dlq` lists the failed delivery; `POST /dlq/:id/retry` re-enqueues it as a fresh pending job.
+![demo](./docs/ui-demo.gif)
 
-_(Screen recording/GIF of this flow to be attached separately.)_
+**1. Empty console**
+
+Nothing subscribed, nothing in flight, DLQ empty.
+
+![empty state](./docs/ui-01-empty.png)
+
+**2 & 3. Register subscribers**
+
+One healthy endpoint for `user.created`, and one pointed at an unreachable host for `user.deleted` — set up on purpose to demonstrate the retry path below.
+
+![subscriber added](./docs/ui-02-subscriber-added.png)
+![two subscribers](./docs/ui-03-two-subscribers.png)
+
+**4. Send an event → delivered**
+
+`POST /events` fans out a job, the worker picks it up on its next poll (`SKIP LOCKED` dequeue), and the Activity feed's status wire turns green the moment the subscriber returns 2xx.
+
+![event delivered](./docs/ui-04-delivered.png)
+
+**5. Send an event → retrying**
+
+Pointed at the broken subscriber, the job comes back `RETRYING` with its attempt count ticking up — each failure pushes `next_attempt_at` out by `2^attempt * 10` seconds (10s → 20s → 40s → 80s → 160s).
+
+![event retrying](./docs/ui-05-retrying.png)
+
+**6. Exhausted retries → Dead Letter Queue**
+
+After the 5th failed attempt the job is marked `DEAD` and a row appears in the Dead Letter Queue with the failure reason and a one-click retry.
+
+![dead and DLQ](./docs/ui-06-dead-and-dlq.png)
+
+**7. Fix the subscriber, retry from the DLQ**
+
+Once the endpoint is healthy again, hitting **Retry** re-enqueues a fresh job — it delivers on the next poll and shows green, while the original dead job and its DLQ entry stay put as an audit trail.
+
+![retry succeeded](./docs/ui-07-retry-succeeded.png)
