@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import { mysql } from "../db/client";
 import { enqueue } from "../queue/jobQueue";
+import { log } from "../lib/logger";
 
 const router = Router();
 
@@ -34,6 +35,8 @@ router.post("/", async (req, res) => {
   for (const sub of subscriptions) {
     await enqueue(id, sub.id);
   }
+
+  log("info", "event.ingested", { event_id: id, event_type, jobs_enqueued: subscriptions.length });
 
   res.status(201).json({ event_id: id, jobs_enqueued: subscriptions.length });
 });

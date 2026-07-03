@@ -5,6 +5,7 @@ import { startWorker } from "./worker/dispatcher";
 import subscriptionsRouter from "./routes/subscriptions";
 import eventsRouter from "./routes/events";
 import dlqRouter from "./routes/dlq";
+import { log } from "./lib/logger";
 
 const app = express();
 const port = process.env.PORT || 8787;
@@ -13,8 +14,20 @@ export { mysql, redis };
 
 app.use(express.json());
 
-app.get("/", (req, res) => {
-  res.send("Hello webhook");
+app.get("/health", async (req, res) => {
+  const [mysqlOk, redisOk] = await Promise.allSettled([
+    mysql`SELECT 1`,
+    redis.ping(),
+  ]);
+  const [{ count }] = await mysql`
+    SELECT COUNT(*) as count FROM delivery_jobs WHERE status = 'pending'
+  `;
+  res.json({
+    status: "ok",
+    mysql: mysqlOk.status === "fulfilled" ? "connected" : "error",
+    redis: redisOk.status === "fulfilled" ? "connected" : "error",
+    queue_depth: Number(count),
+  });
 });
 
 app.use("/subscriptions", subscriptionsRouter);
@@ -39,9 +52,9 @@ async function migrate() {
 }
 
 async function main() {
-  console.log("Running migrations...");
+  log("info", "server.migrating");
   await migrate();
-  console.log(`Listening on port ${port}...`);
+  log("info", "server.listening", { port });
 
   startWorker(Number(process.env.WORKER_CONCURRENCY) || 5);
 }

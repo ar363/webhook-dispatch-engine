@@ -1,8 +1,9 @@
 import { dequeue } from "../queue/jobQueue";
 import { deliverJob } from "./deliver";
+import { log } from "../lib/logger";
 
 export async function startWorker(concurrency: number): Promise<void> {
-  console.log(`Worker started (concurrency: ${concurrency})`);
+  log("info", "worker.started", { concurrency });
   while (true) {
     const jobs = await dequeue(concurrency);
     if (jobs.length > 0) {
