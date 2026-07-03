@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Webhook Dispatch — Console</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wordmark">
+    <span class="logo-chip" aria-hidden="true"></span>
+    <span class="wordmark-text">Webhook Dispatch</span>
+    <span class="wordmark-tag">console</span>
+  </div>
+  <div class="health" id="health">
+    <div class="health-pill" id="pill-mysql" data-state="unknown">
+      <span class="dot"></span>MYSQL
+    </div>
+    <div class="health-pill" id="pill-redis" data-state="unknown">
+      <span class="dot"></span>REDIS
+    </div>
+    <div class="health-pill" id="pill-queue" data-state="unknown">
+      <span class="dot"></span>QUEUE <span id="queue-depth">&mdash;</span>
+    </div>
+  </div>
+</header>
+
+<main class="grid">
+
+  <section class="panel" id="panel-subscribers">
+    <div class="panel-head">
+      <h2>Subscribers</h2>
+      <span class="eyebrow">endpoints listening for events</span>
+    </div>
+
+    <form id="form-subscribe" class="stack">
+      <div class="field-row">
+        <label>
+          <span>event type</span>
+          <input name="event_type" placeholder="user.created" required />
+        </label>
+        <label>
+          <span>rate / min</span>
+          <input name="rate_limit_per_min" type="number" placeholder="60" min="1" />
+        </label>
+      </div>
+      <label>
+        <span>endpoint url</span>
+        <input name="endpoint_url" placeholder="https://example.com/webhooks" required />
+      </label>
+      <label>
+        <span>signing secret <em>(optional)</em></span>
+        <input name="secret" placeholder="whsec_..." />
+      </label>
+      <button type="submit" class="btn btn-primary">Add subscriber</button>
+      <p class="form-note" id="subscribe-note"></p>
+    </form>
+
+    <div class="list" id="subscriber-list">
+      <p class="empty">No subscribers yet. Add one above to start receiving events.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-send">
+    <div class="panel-head">
+      <h2>Send an event</h2>
+      <span class="eyebrow">fans out to every matching subscriber</span>
+    </div>
+
+    <form id="form-event" class="stack">
+      <label>
+        <span>event type</span>
+        <input name="event_type" list="event-types" placeholder="user.created" required />
+        <datalist id="event-types"></datalist>
+      </label>
+      <label>
+        <span>payload</span>
+        <textarea name="payload" rows="4" spellcheck="false">{
+  "user_id": 42,
+  "name": "Ada"
+}</textarea>
+      </label>
+      <label>
+        <span>idempotency key</span>
+        <input name="idempotency_key" id="idempotency-key" />
+      </label>
+      <button type="submit" class="btn btn-primary">Send event &rarr;</button>
+      <p class="form-note" id="event-note"></p>
+    </form>
+  </section>
+
+  <section class="panel panel-wide" id="panel-activity">
+    <div class="panel-head">
+      <h2>Activity</h2>
+      <span class="eyebrow live">
+        <span class="live-dot"></span>live &middot; polling every 1.5s
+      </span>
+    </div>
+    <div class="wire" id="activity-list">
+      <p class="empty">Nothing has moved through the pipeline yet.</p>
+    </div>
+  </section>
+
+  <section class="panel panel-wide" id="panel-dlq">
+    <div class="panel-head">
+      <h2>Dead letter queue</h2>
+      <span class="eyebrow">deliveries that exhausted every retry</span>
+    </div>
+    <div class="dlq-table" id="dlq-list">
+      <p class="empty">Empty. Failed deliveries land here after 5 attempts.</p>
+    </div>
+  </section>
+
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>
